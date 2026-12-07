@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "szl-calibration"
-version = "0.1.2"
+version = "0.1.3"
 description = "SZL Calibration Intelligence Plane - exact calibration metrics, UNSIGNED_HONEST receipt chain, fail-closed weight gates, FastAPI + Prometheus surface."
 readme = "README.md"
 license = {text = "Apache-2.0"}
@@ -27,6 +27,8 @@ Homepage = "https://github.com/szl-holdings/szl-calibration"
 Source = "https://github.com/szl-holdings/szl-calibration"
 Issues = "https://github.com/szl-holdings/szl-calibration/issues"
 Changelog = "https://github.com/szl-holdings/szl-calibration/releases"
+Hugging Face = "https://huggingface.co/SZLHOLDINGS"
+
 
 [tool.setuptools.packages.find]
 where = ["src"]
