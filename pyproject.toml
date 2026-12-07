@@ -27,7 +27,7 @@ Homepage = "https://github.com/szl-holdings/szl-calibration"
 Source = "https://github.com/szl-holdings/szl-calibration"
 Issues = "https://github.com/szl-holdings/szl-calibration/issues"
 Changelog = "https://github.com/szl-holdings/szl-calibration/releases"
-Hugging Face = "https://huggingface.co/SZLHOLDINGS"
+"Hugging Face" = "https://huggingface.co/SZLHOLDINGS"
 
 
 [tool.setuptools.packages.find]
