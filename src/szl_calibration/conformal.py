@@ -103,8 +103,10 @@ def binomial_upper_bound(n: int, losses_observed: int, delta: float) -> float:
     """Exact binomial (Bentkus-tight) upper bound on true risk.
 
     Solves P[Bin(n, p) <= losses_observed] = delta for p by bisection and
-    returns the smallest p whose explanation of the observation still has
-    probability at least delta. Tighter than Hoeffding for 0/1 losses;
+    returns the largest p for which the observation is still plausible at
+    probability delta. That CDF is decreasing in p, so the invariant is
+    cdf(lo) >= delta and cdf(hi) < delta; returning hi means the reported
+    bound never understates risk. Tighter than Hoeffding for 0/1 losses;
     equals 1.0 when every observed item was a loss (no certification).
     """
     _validate_level(delta, "delta")
@@ -117,7 +119,7 @@ def binomial_upper_bound(n: int, losses_observed: int, delta: float) -> float:
     lo, hi = 0.0, 1.0
     for _ in range(200):
         mid = (lo + hi) / 2.0
-        if _binom_cdf(n, losses_observed, mid) < delta:
+        if _binom_cdf(n, losses_observed, mid) >= delta:
             lo = mid
         else:
             hi = mid
