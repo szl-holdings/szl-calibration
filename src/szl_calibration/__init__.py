@@ -1,3 +1,3 @@
 """SZL Calibration Intelligence Plane. Doctrine v11. Lambda = Conjecture 1 (advisory)."""
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 from . import metrics, receipts, gates  # noqa: F401
