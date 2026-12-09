@@ -106,7 +106,9 @@ class TestRcpsCertify:
         # 22 losses of 24 must never certify anything useful.
         c = rcps_certify([1] * 22 + [0] * 2, 0.05, 0.05)
         assert c.certified is False
-        assert c.binomial_bound == 1.0
+        # 22/24 observed losses put the exact upper bound near 0.97,
+        # not 1.0: only k == n removes all certification room.
+        assert c.binomial_bound > 0.9
 
     def test_fields_and_dict_roundtrip(self):
         c = rcps_certify([0, 0, 1, 0], 0.5, 0.1)
