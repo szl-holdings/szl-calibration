@@ -21,6 +21,10 @@ every scored batch receipted, Prometheus-native surface, fail-closed weight gate
 
 Doctrine v11. Lambda = Conjecture 1 (advisory). Apache-2.0.
 
+## Scope and data boundary
+
+The service performs exact calibration math on caller-supplied probabilities and loads no model weights. Clinical status and any patient-data, PHI, or synthetic-only restrictions are UNKNOWN.
+
 ## Honesty labels
 
 - **SOFTWARE.** Metrics are exact math on probabilities the caller supplies. No model
@@ -62,6 +66,15 @@ The hash chain detects changes relative to retained receipts; it is unsigned and
 does not prevent a privileged writer from replacing or truncating the entire log.
 
 ## Run
+
+## What this is NOT
+
+- It is not a proof of score correctness: receipts are unsigned SHA-256 hash chains for log integrity and order only.
+- It is not persistent or shared multi-worker receipt storage: receipts remain in memory for the current service process, and a restart starts a new chain.
+- It is not protection against a privileged writer replacing or truncating the entire receipt log.
+- It is not a statistical calibration guarantee: the stated input checks are admission controls only.
+- It is not an execution authorization mechanism: decision routes provide no execution authorization, and evidence plans are proposals only.
+- It makes no hardware, energy, or accuracy claims.
 
 ```bash
 pip install -e '.[serve]'
