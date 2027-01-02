@@ -113,6 +113,42 @@ This command completes without a provider key. Exit zero means the planning
 calculation completed; inspect the proposal and actual current assessment before
 deciding what separately governed observation to collect.
 
+## Offline split-conformal abstention
+
+Fix the model, scoring rule, loss, alpha and minimum coverage **before**
+collecting exchangeable calibration and held-out examples. Each trial carries
+the binary error of the proposed answer, including answers the threshold
+will ultimately withhold. IDs must be unique and disjoint. The caller is
+responsible for the split's independence from training and policy tuning.
+
+```python
+from szl_calibration.conformal import AbstentionPlan, Trial
+
+plan = AbstentionPlan(alpha=0.10, coverage_floor=0.20)
+cal = [Trial(f"c{i}", 0.8, 0) for i in range(8)] + [Trial("c8", 0.4, 1)]
+held = [Trial("h1", 0.8, 0), Trial("h2", 0.4, 1)]
+print(plan.study(cal, held))  # synthetic, cutoff 0.4, held-out coverage 1/2
+```
+
+Answer when confidence is strictly above the cutoff. Pick the smallest
+cutoff with (answered errors + 1)/(calibration size + 1) ≤ alpha, dropping
+ties together. A cutoff of −1 admits every score. This implements the unit
+loss rule in [Conformal Risk Control](https://arxiv.org/abs/2208.02814)
+for the abstention loss in [Abbasi-Yadkori et al.](https://arxiv.org/abs/2405.01563).
+The expected probability of answering incorrectly across **all requests**
+is controlled marginally over calibration and a fresh example. The error
+fraction among answered requests can exceed alpha. There is no per-split,
+per-group or conditional-on-passing guarantee.
+
+The minimum observed coverage screens both splits without relaxing the
+cutoff. Insufficient calibration, zero answers and low coverage are separate
+null outcomes. A null returns no usable threshold. Zero answers have undefined
+selective risk. Keep all nulls in reports and never retry on the holdout.
+This offline study gives no execution permission. The score API is unchanged.
+
+Run `python -m pytest -q tests/test_split_abstention.py` to exercise the
+boundary cases and the fixed 1,000-seed synthetic study.
+
 ## CI weight gate
 
 ```bash

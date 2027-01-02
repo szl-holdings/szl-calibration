@@ -15,7 +15,8 @@ and a certification is never assumed or rounded up to a pass.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
+from fractions import Fraction
 
 
 def _validate_pairs(confidences: list[float], losses: list[int]) -> None:
@@ -127,11 +128,11 @@ def binomial_upper_bound(n: int, losses_observed: int, delta: float) -> float:
 
 
 def conformal_risk_control_bound(n: int) -> float:
-    """Angelopoulos et al. (2208.02814) additive correction B(n) for b=1.
+    """Legacy conservative slack retained for compatibility.
 
-    For a monotone risk with losses bounded in [0, 1] and Lipschitz in the
-    threshold, R_n(lambda) + B(n) <= alpha implies E[R(lambda)] <= alpha,
-    where B(n) = (n + 1) / n^2. For 0/1 losses prefer rcps_certify.
+    For unit loss the exact CRC rule uses (sum of losses + 1)/(n + 1).
+    Use AbstentionPlan for calibration. This larger additive heuristic
+    alone does not implement the split or the threshold selection rule.
     """
     if type(n) is not int or n < 1:
         raise ValueError("n must be a positive integer")
@@ -189,3 +190,92 @@ def rcps_certify(
         binomial_bound=binom,
         certified=binom <= alpha,
     )
+
+
+@dataclass(frozen=True)
+class Trial:
+    sample_id: str
+    confidence: float
+    loss: int  # 1 if the proposed answer is wrong, even if later withheld
+
+
+def _sample_ids(trials: list[Trial]) -> set[str]:
+    ids = set()
+    for trial in trials:
+        if not isinstance(trial, Trial) or not isinstance(trial.sample_id, str):
+            raise ValueError("each trial needs a string sample_id")
+        key = trial.sample_id.strip()
+        if not key or key in ids:
+            raise ValueError("sample IDs must be nonempty and unique per split")
+        ids.add(key)
+    _validate_pairs([t.confidence for t in trials], [t.loss for t in trials])
+    return ids
+
+
+def _measure(trials: list[Trial], cutoff: float) -> dict:
+    answered = [t for t in trials if t.confidence > cutoff]
+    errors = sum(t.loss for t in answered)
+    return {
+        "n": len(trials),
+        "answered": len(answered),
+        "errors": errors,
+        "coverage": len(answered) / len(trials),
+        "marginal_risk": errors / len(trials),
+        "selective_risk": errors / len(answered) if answered else None,
+    }
+
+
+@dataclass(frozen=True)
+class AbstentionPlan:
+    """Fix both levels before drawing the calibration and evaluation splits.
+
+    Under exchangeability CRC controls expected *answered-and-wrong* loss
+    across all requests. A passing coverage screen is descriptive. Neither
+    selective error nor risk conditional on passing is controlled here.
+    """
+
+    alpha: float
+    coverage_floor: float
+
+    def __post_init__(self) -> None:
+        _validate_level(self.alpha, "alpha")
+        floor = self.coverage_floor
+        if type(floor) not in (float, int) or not 0 < floor <= 1:
+            raise ValueError("coverage_floor must be in (0, 1]")
+
+    def study(self, calibration: list[Trial], holdout: list[Trial]) -> dict:
+        """Select on calibration only. A failed floor never triggers refitting."""
+        if _sample_ids(calibration) & _sample_ids(holdout):
+            raise ValueError("calibration and holdout IDs must be disjoint")
+        n = len(calibration)
+        report = {
+            "plan": asdict(self),
+            "calibration_n": n,
+            "holdout_n": len(holdout),
+            "threshold_exclusive": None,
+            "corrected_calibration_risk": None,
+            "calibration": None,
+            "holdout": None,
+            "execution_authorized": False,
+        }
+        # Largest integer k such that (k+1)/(n+1) <= alpha. Compare
+        # declared decimal levels exactly, including equality at the cutoff.
+        budget = math.floor(Fraction(str(self.alpha)) * (n + 1)) - 1
+        if budget < 0:
+            return {**report, "status": "NULL_INSUFFICIENT_CALIBRATION"}
+
+        # The loss is right-continuous and nonincreasing in the threshold.
+        # Exclude the (k+1)st highest-scoring error and every tied score.
+        errors = sorted((t.confidence for t in calibration if t.loss), reverse=True)
+        cutoff = errors[budget] if len(errors) > budget else -1.0
+        for split, trials in (("calibration", calibration), ("holdout", holdout)):
+            measured = _measure(trials, cutoff)
+            report[split] = measured
+            if split == "calibration":
+                report["corrected_calibration_risk"] = (measured["errors"] + 1) / (n + 1)
+            if not measured["answered"]:
+                return {**report, "status": "NULL_ABSTAIN_ALL"}
+            coverage = Fraction(measured["answered"], len(trials))
+            if coverage < Fraction(str(self.coverage_floor)):
+                return {**report, "status": "NULL_BELOW_COVERAGE"}
+        return {**report, "status": "MEASURED_OFFLINE", "threshold_exclusive": cutoff}
